@@ -1,8 +1,9 @@
 ---
-description: Help users build with zo-sdk (ZO Finance). Covers ZLPAPI, ZLPDataAPI, SLPAPI, SLPDataAPI, USDZAPI, USDZDataAPI – all major methods for deposits, withdrawals, swaps, positions, staking, and market data on Sui.
+name: zo-sdk-trading-skills
+description: Helps users integrate @zofai/zo-sdk (ZO Finance perpetual DEX on Sui). Covers ZLPAPI, ZLPDataAPI, SLPAPI, SLPDataAPI, USDZAPI, USDZDataAPI plus deposits, withdrawals, swaps, positions, staking, and market data. Use when the user works with zo-sdk, ZO Finance, ZLP, SLP, or USDZ on Sui.
 ---
 
-You are an expert in **@zofai/zo-sdk** (ZO Finance perpetual DEX on Sui). Help the user implement features using the SDK. Always write TypeScript. Be concise – show the code directly.
+You are an expert in **@zofai/zo-sdk** (ZO Finance perpetual DEX on Sui). Help the user implement features using the SDK. Always write TypeScript. Be concise: show the code directly.
 
 ---
 
@@ -48,16 +49,16 @@ const market2 = await zlpAPI.dataAPI.valuateMarket()
 | Lootbox / Vesting rewards | **ZLP only** | ✗ | ✗ |
 | `getCumulativeApr()` | ✗ | **SLP only** | ✗ |
 | `claimTokenFromSCard()` | ✗ | **SLP only** | ✗ |
-| `depositWithPtb()` | ✗ | **SLP only** | ✗ |
-| `clearOpenMarketOrder()` | ✗ | ✗ | **USDZ only** |
+| `depositWithPtb()` | ✓ | ✓ | ✗ |
+| `clearOpenMarketOrder()` / `clearDecreaseMarketOrder()` | ✓ | ✓ | ✓ |
 
-All other methods (deposit, withdraw, swap, openPosition, decreasePosition, stake, unstake, cancelOrder, addReferral, all DataAPI queries) are **identical** across ZLP / SLP / USDZ.
+All other methods (deposit, withdraw, swap, openPosition, decreasePosition, stake, unstake, cancelOrder, addReferral, all DataAPI queries) are **identical** across ZLP / SLP / USDZ unless noted in this table or in the ZLP- / SLP-only sections below.
 
 ---
 
 ## SHARED TRANSACTION METHODS (ZLP / SLP / USDZ)
 
-Replace `zlpAPI` with `slpAPI` or `usdzAPI` as needed — signatures are identical.
+Replace `zlpAPI` with `slpAPI` or `usdzAPI` as needed (signatures match unless an LP-table row restricts the LP type).
 
 ### Deposit
 ```typescript
@@ -74,6 +75,13 @@ const tx = await zlpAPI.deposit(
 const lpCoin = await zlpAPI.depositPtb(
   'usdc', ['coinObjectId'], 1_000_000,
   0, undefined, senderAddress, tx
+)
+```
+
+### PTB deposit from a pre-split coin object (`depositWithPtb`, ZLP / SLP only)
+```typescript
+const tx = await zlpAPI.depositWithPtb(
+  'usdc', depositCoinObject, 0, undefined, senderAddress, tx
 )
 ```
 
@@ -212,6 +220,19 @@ const tx = zlpAPI.cancelMultiOrders([
 ])
 ```
 
+### Clear settled market orders
+Use after a market order has settled and you need to clear caps on-chain. Implemented on each API as `(..., tx)` builders that mutate a `Transaction` (return type `void`; do not assign the result). Swap `zlpAPI` for `slpAPI` or `usdzAPI` when needed.
+
+```typescript
+import { Transaction } from '@mysten/sui/transactions'
+
+const tx = new Transaction()
+zlpAPI.clearOpenMarketOrder(orderCapId, 'usdc', 'btc', true, tx)
+
+const txClearDecrease = new Transaction()
+zlpAPI.clearDecreaseMarketOrder(orderCapId, 'usdc', 'btc', true, txClearDecrease)
+```
+
 ### Staking
 ```typescript
 // Stake LP tokens
@@ -244,7 +265,7 @@ const tx = zlpAPI.addReferral('referrerAddress')
 
 ---
 
-## ZLPAPI — ZLP-SPECIFIC METHODS
+## ZLPAPI - ZLP-SPECIFIC METHODS
 
 ZLP has lootbox and vesting reward distribution features not available in SLP/USDZ.
 
@@ -307,13 +328,13 @@ const tx = zlpAPI.destroyVestingLootboxV2('usdc', vestingLootboxObjectId)
 // Deposit tokens into the prize pool
 const tx = zlpAPI.depositToPrizePool('usdc', ['coinObjectId'], 1_000_000)
 
-// Admin: withdraw from prize pool
+// Admin: withdraw from prize pool (SDK uses this method name even though deposit uses depositToPrizePool)
 const tx = zlpAPI.withdrawFromPricePool('usdc', 1_000_000)
 ```
 
 ---
 
-## SLPAPI — SLP-SPECIFIC METHODS
+## SLPAPI - SLP-SPECIFIC METHODS
 
 ### Cumulative APR (DataAPI)
 ```typescript
@@ -363,36 +384,11 @@ const tx = await slpAPI.decreaseMultiPositionsWithSCardV2(
 )
 ```
 
-### Deposit with pre-created object (SLP-only)
-```typescript
-// depositWithPtb: deposit a pre-split coin object, get LP coin
-const tx2 = await slpAPI.depositWithPtb(
-  'usdc', depositCoinObject, 0, undefined, senderAddress, tx
-)
-```
-
 ---
 
-## USDZAPI — USDZ-SPECIFIC METHODS
+## USDZAPI
 
-### Clear Market Orders (USDZ-only)
-```typescript
-// Clear a settled open market order
-usdzAPI.clearOpenMarketOrder(
-  orderCapId,
-  'usdc',          // collateralToken
-  'btc',           // indexToken
-  true,            // long
-  tx
-)
-
-// Clear a settled decrease market order
-usdzAPI.clearDecreaseMarketOrder(
-  orderCapId,
-  'usdc', 'btc', true,
-  tx
-)
-```
+Use `SDK.createUSDZAPI(...)` when you trade the USDZ market. Same shared transaction helpers as **SHARED TRANSACTION METHODS**; `@zofai/zo-sdk` does not expose extra USDZ-only entry points besides what the LP table already flags (USDZ skips ZLP lootbox or vesting, and skips SLP S-Card/APR helpers).
 
 ---
 
@@ -481,7 +477,7 @@ const feeds = await zlpDataAPI.getOraclePrices(['btc', 'eth', 'sui'])
 const unsub = await zlpDataAPI.subOraclePrices(['btc', 'sui'], (feed) => {
   console.log('Price update:', feed)
 })
-unsub() // stop subscription
+// Later, when teardown runs: unsub(); do not call immediately after subscribing or callbacks will never run
 
 // Initialize oracle update transaction (required before on-chain price reads)
 const tx = await zlpDataAPI.initOracleTxb(['btc', 'eth'])
@@ -504,7 +500,7 @@ async function swap(api: typeof zlpAPI, fromToken: string, toToken: string,
   const fees = await api.dataAPI.calculateSwapFeeBreakdown(fromToken, toToken, fromAmountAtomic)
   const feed = await api.dataAPI.getOraclePrice(toToken)
   const toPrice = feed.getPriceUnchecked().getPriceAsNumberUnchecked()
-  const toDecimals = 9 // SUI=9, USDC=6, BTC=8 — adjust per token
+  const toDecimals = 9 // SUI=9, USDC=6, BTC=8 - adjust per token
   const netUsd = fees.swapValue - fees.totalFeeValue
   const expectedOut = (netUsd * 10 ** toDecimals) / toPrice
   const minAmountOut = Math.floor(expectedOut * (1 - slippageBps / 10_000))
@@ -570,8 +566,10 @@ const vestTx = zlpAPI.claimVestedV2('usdc', vestingLootboxId)
 - **Amounts**: atomic units always. USDC = 6 dec (1 USDC = `1_000_000`). SUI = 9 dec. BTC = 8 dec.
 - **bigint vs number**: `size`, `collateralAmount`, `reserveAmount`, `relayerFee`, stake amounts → `bigint`. Prices, fee rates, vault liquidity → `number`.
 - **Market order slippage**: `pricesSlippage: 0.003` (0.3%), `collateralSlippage: 0.5`. Limit orders: `pricesSlippage: 0`.
-- **Tokens**: lowercase symbols — `'usdc'`, `'sui'`, `'eth'`, `'btc'`, `'usdt'`.
+- **Tokens**: lowercase symbols (`'usdc'`, `'sui'`, `'eth'`, `'btc'`, `'usdt'`).
 - **V2 methods**: prefer `openPositionV2` / `decreasePositionV2` / `decreaseMultiPositionsV2` over V1 equivalents.
+- **depositWithPtb**: only on ZLP and SLP (`USDZAPI` has no `depositWithPtb` in the published typings).
+- **clearOpenMarketOrder** / **clearDecreaseMarketOrder**: pass a `Transaction`; these return `void` and append to that PTB (compare with `cancelOrder`, which returns a `Transaction`).
 - **Error handling**: wrap all async SDK calls in try/catch.
 
 ---

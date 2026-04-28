@@ -1,6 +1,6 @@
 # zo-skills
 
-Claude Code skills for building on [ZO Finance](https://zofai.io) — a perpetual DEX on Sui.
+Claude Code skills for building on [ZO Finance](https://zofai.io) (perpetual DEX on Sui).
 
 ## Skills
 
@@ -10,14 +10,13 @@ A Claude skill that provides expert guidance for the `@zofai/zo-sdk` package. Co
 
 **Capabilities:**
 - Setup & initialization (ZLPAPI, SLPAPI, USDZAPI, and their DataAPI variants)
-- Deposits, withdrawals, and swaps
+- Deposits, withdrawals, and swaps (including `depositWithPtb` where the LP supports it)
 - Opening and closing perpetual positions (market, limit, IOC orders)
 - Leverage adjustment (pledge/redeem collateral)
-- Order management (cancel single or multi orders)
+- Order management (cancel single or multi orders, clear settled market-order caps)
 - Staking and unstaking LP tokens
 - ZLP-specific: lootboxes, vesting rewards, prize pool
-- SLP-specific: cumulative APR, S-Card NFT discounts, `depositWithPtb`
-- USDZ-specific: clearing open/decrease market orders
+- SLP-specific: cumulative APR, S-Card NFT discounts
 - DataAPI: market data, fee estimation, oracle prices, position/order queries, referrals
 
 ## Usage
